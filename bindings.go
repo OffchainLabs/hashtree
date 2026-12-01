@@ -34,9 +34,32 @@ func hashChunked(digests [][32]byte, chunks [][32]byte) {
 		chunks = chunks[maxAsmChunks:]
 		digests = digests[maxAsmChunks/2:]
 	}
-	if len(chunks) > 1 {
-		HashtreeHash(&digests[0][0], &chunks[0][0], uint64(len(chunks)/2))
+	n := len(chunks) / 2
+	if r := n % 8; (r == 2 || r == 3 || r > 4) && padsTail() {
+		hashPaddedTail(digests, chunks, n, r)
+		return
 	}
+	if n > 0 {
+		HashtreeHash(&digests[0][0], &chunks[0][0], uint64(n))
+	}
+}
+
+// hashPaddedTail hashes the first n-r pairs as they are and the last r from a
+// copy padded with zero pairs to 4 or 8, so the tail takes one wide call.
+func hashPaddedTail(digests, chunks [][32]byte, n, r int) {
+	var in [16][32]byte
+	var out [8][32]byte
+	w := 8
+	if r < 4 {
+		w = 4
+	}
+	m := n - r
+	copy(in[:], chunks[2*m:2*n])
+	if m > 0 {
+		HashtreeHash(&digests[0][0], &chunks[0][0], uint64(m))
+	}
+	HashtreeHash(&out[0][0], &in[0][0], uint64(w))
+	copy(digests[m:n], out[:r])
 }
 
 // Hash hashes the chunks two at the time and outputs the digests on the first
