@@ -34,6 +34,7 @@ when
     {.compile(srcDir & "sha256_armv8_crypto.S", cflags).}
     {.compile(srcDir & "sha256_armv8_neon_x1.S", cflags).}
     {.compile(srcDir & "sha256_armv8_neon_x4.S", cflags).}
+    {.compile(srcDir & "keccak256_armv8_sha3_x2.S", cflags).}
 
   elif defined(amd64):
     {.compile(srcDir & "sha256_avx_x1.S", cflags).}

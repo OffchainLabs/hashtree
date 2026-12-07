@@ -27,9 +27,16 @@
 #endif
 #ifdef __aarch64__
 #ifdef __APPLE__
+#include <sys/sysctl.h>
+#include <sys/types.h>
 #else
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
+
+/* Linux 4.15+ */
+#ifndef HWCAP_SHA3
+#define HWCAP_SHA3 (1 << 17)
+#endif
 #endif
 #endif
 #include "acutest.h"
@@ -913,6 +920,57 @@ void test_keccak256_avx2_x4_every_count() {
 }
 #endif
 
+#ifdef __aarch64__
+static int has_sha3() {
+#ifdef __APPLE__
+    int sha3 = 0;
+    size_t size = sizeof(sha3);
+    if (sysctlbyname("hw.optional.arm.FEAT_SHA3", &sha3, &size, NULL, 0) != 0) {
+        sha3 = 0;
+        size = sizeof(sha3);
+        if (sysctlbyname("hw.optional.armv8_2_sha3", &sha3, &size, NULL, 0) != 0) {
+            sha3 = 0;
+        }
+    }
+    return sha3;
+#else
+    return (getauxval(AT_HWCAP) & HWCAP_SHA3) != 0;
+#endif
+}
+
+void test_keccak256_sha3_x2() {
+    if (has_sha3()) {
+        unsigned char digest[512];
+        hashtree_keccak256_sha3_x2(digest, test_16_block, 16);
+        TEST_CHECK(digests_equal(digest, test_keccak256_16_digests, sizeof(digest)));
+        TEST_DUMP("Expected: ", test_keccak256_16_digests, sizeof(digest));
+        TEST_DUMP("Produced: ", digest, sizeof(digest));
+    } else {
+        acutest_colored_printf_(ACUTEST_COLOR_GREEN_INTENSIVE_, "[ CPU does not support SHA3 instructions ]\n");
+    }
+}
+
+void test_keccak256_sha3_x2_13_blocks() {
+    if (has_sha3()) {
+        unsigned char digest[416];
+        hashtree_keccak256_sha3_x2(digest, test_16_block, 13);
+        TEST_CHECK(digests_equal(digest, test_keccak256_16_digests, sizeof(digest)));
+        TEST_DUMP("Expected: ", test_keccak256_16_digests, sizeof(digest));
+        TEST_DUMP("Produced: ", digest, sizeof(digest));
+    } else {
+        acutest_colored_printf_(ACUTEST_COLOR_GREEN_INTENSIVE_, "[ CPU does not support SHA3 instructions ]\n");
+    }
+}
+
+void test_keccak256_sha3_x2_every_count() {
+    if (has_sha3()) {
+        check_keccak256_every_count(hashtree_keccak256_sha3_x2);
+    } else {
+        acutest_colored_printf_(ACUTEST_COLOR_GREEN_INTENSIVE_, "[ CPU does not support SHA3 instructions ]\n");
+    }
+}
+#endif
+
 #ifdef HAVE_OPENSSL
 void test_keccak256_openssl() {
     /* OpenSSL has Keccak-256, as opposed to SHA3-256, since version 3.2 */
@@ -1013,6 +1071,11 @@ TEST_LIST = {{"hash", test_hash},
              {"keccak256_avx2_x4", test_keccak256_avx2_x4},
              {"keccak256_avx2_x4_13blocks", test_keccak256_avx2_x4_13_blocks},
              {"keccak256_avx2_x4_every_count", test_keccak256_avx2_x4_every_count},
+#endif
+#ifdef __aarch64__
+             {"keccak256_sha3_x2", test_keccak256_sha3_x2},
+             {"keccak256_sha3_x2_13blocks", test_keccak256_sha3_x2_13_blocks},
+             {"keccak256_sha3_x2_every_count", test_keccak256_sha3_x2_every_count},
 #endif
              {"hashtree_keccak256_init", test_hashtree_keccak256_init},
              {NULL, NULL}};

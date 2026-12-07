@@ -99,6 +99,7 @@ ifeq ($(ARM), 1)
 		$(OBJ_DIR)/sha256_armv8_neon_x1.o\
 		$(OBJ_DIR)/sha256_armv8_crypto.o\
 		$(OBJ_DIR)/sha256_generic.o\
+		$(OBJ_DIR)/keccak256_armv8_sha3_x2.o\
 		$(OBJ_DIR)/keccak256_generic.o\
 		$(OBJ_DIR)/hashtree.o
 else ifeq ($(RISCV), 1)

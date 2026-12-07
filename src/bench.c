@@ -24,6 +24,20 @@ SOFTWARE.
 #ifdef __x86_64__
 #include <cpuid.h>
 #endif
+#ifdef __aarch64__
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#include <sys/types.h>
+#else
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+
+/* Linux 4.15+ */
+#ifndef HWCAP_SHA3
+#define HWCAP_SHA3 (1 << 17)
+#endif
+#endif
+#endif
 #include <stdlib.h>
 
 #include "hashtree.h"
@@ -441,6 +455,56 @@ UBENCH_EX(keccak256, avx2_x4) {
         buffer[i] = rand();
     }
     UBENCH_DO_BENCHMARK() { hashtree_keccak256_avx2_x4(digest, (unsigned char *)buffer, buffer_size / 64); }
+    free(buffer);
+    free(digest);
+}
+#endif
+
+#ifdef __aarch64__
+static int keccak256_has_sha3() {
+#ifdef __APPLE__
+    int sha3 = 0;
+    size_t size = sizeof(sha3);
+    if (sysctlbyname("hw.optional.arm.FEAT_SHA3", &sha3, &size, NULL, 0) != 0) {
+        sha3 = 0;
+        size = sizeof(sha3);
+        if (sysctlbyname("hw.optional.armv8_2_sha3", &sha3, &size, NULL, 0) != 0) {
+            sha3 = 0;
+        }
+    }
+    return sha3;
+#else
+    return (getauxval(AT_HWCAP) & HWCAP_SHA3) != 0;
+#endif
+}
+
+UBENCH_EX(keccak256, sha3_x2_one_at_time) {
+    if (!keccak256_has_sha3()) {
+        return;
+    }
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char digest[32];
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() {
+        for (int i = 0; i < buffer_size; i += 64) {
+            hashtree_keccak256_sha3_x2(digest, (unsigned char *)(buffer + i / sizeof(int)), 1);
+        }
+    }
+    free(buffer);
+}
+
+UBENCH_EX(keccak256, sha3_x2) {
+    if (!keccak256_has_sha3()) {
+        return;
+    }
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char *digest = (unsigned char *)malloc(buffer_size / 2);
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() { hashtree_keccak256_sha3_x2(digest, (unsigned char *)buffer, buffer_size / 64); }
     free(buffer);
     free(digest);
 }

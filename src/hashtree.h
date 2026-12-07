@@ -85,6 +85,10 @@ void hashtree_keccak256_init(hashtree_hash_fcn override);
 void hashtree_keccak256_hash(unsigned char* output, const unsigned char* input, uint64_t count);
 void hashtree_keccak256_generic(unsigned char* output, const unsigned char* input, uint64_t count);
 
+#ifdef __aarch64__
+void hashtree_keccak256_sha3_x2(unsigned char* output, const unsigned char* input, uint64_t count);
+#endif
+
 #ifdef __x86_64__
 void hashtree_keccak256_bmi2_x1(unsigned char* output, const unsigned char* input, uint64_t count);
 void hashtree_keccak256_avx2_x4(unsigned char* output, const unsigned char* input, uint64_t count);

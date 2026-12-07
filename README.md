@@ -211,7 +211,9 @@ where `input` holds `count` chunks of 64 bytes and `output` receives the `count`
 32-byte digests. `hashtree_keccak256_init` chooses an implementation as
 `hashtree_init` does, and the implementations are exposed as well:
 `hashtree_keccak256_avx2_x4` (four chunks at a time, AVX2 + BMI1 + BMI2),
-`hashtree_keccak256_bmi2_x1` (BMI1 + BMI2) and `hashtree_keccak256_generic`.
+`hashtree_keccak256_bmi2_x1` (BMI1 + BMI2), `hashtree_keccak256_sha3_x2` (two
+chunks at a time, the SHA3 instructions of ARMv8.2-A) and
+`hashtree_keccak256_generic`.
 
 A 64-byte chunk and its padding fit in a single 136-byte block, so there is no
 padding block whose scheduled words could be hardcoded as in SHA256: every
@@ -220,7 +222,9 @@ round, where seventeen of the twenty five lanes are constants, and the last
 one, of which only the four lanes of the digest are computed. The four way
 implementation interleaves four states in YMM registers as the multi-buffer
 SHA3 of [intel-ipsec-mb](https://github.com/intel/intel-ipsec-mb) and the
-`KeccakP-1600-times4` of [XKCP](https://github.com/XKCP/XKCP) do.
+`KeccakP-1600-times4` of [XKCP](https://github.com/XKCP/XKCP) do. The two way
+one keeps two states in the NEON registers, a lane of both in each, and its
+rounds are made of EOR3, RAX1, XAR and BCAX.
 
 The motivation is hash based signatures like leanXMSS: Merkle nodes, chain
 steps and PRF calls all hash a 64-byte message there (a 32-byte prefix and
@@ -236,8 +240,14 @@ On an AMD Ryzen 5 3600, for 75000 chunks:
 [       OK ] keccak256.avx2_x4 (mean 7.302ms, confidence interval +- 0.207199%)
 [       OK ] keccak256.openssl_one_at_time (mean 30.196ms, confidence interval +- 0.626502%)
 ```
-There are no assembly implementations for other architectures yet, they use
-the generic one.
+and on an Apple M4 Pro:
+```
+[       OK ] keccak256.generic (mean 9.848ms, confidence interval +- 1.215387%)
+[       OK ] keccak256.sha3_x2 (mean 4.153ms, confidence interval +- 1.365280%)
+[       OK ] keccak256.openssl_one_at_time (mean 15.908ms, confidence interval +- 1.050695%)
+```
+There are no assembly implementations for RISC-V nor for the ARM64 CPUs without
+the SHA3 instructions yet, they use the generic one.
 
 The Go bindings expose `HashKeccak256` and `HashKeccak256ByteSlice`, the Rust
 ones `init_keccak256` and `hash_keccak256`, and the Nim ones

@@ -21,8 +21,14 @@ done:
 		    SUB  $2048, RSP, RSP
 		    RET
 
-// Stub implementation - should never be called since supportedKeccak256CPU =
-// false here. The generic Go implementation is used instead.
-TEXT ·HashtreeKeccak256(SB), 0, $0-24
-	UNDEF  // Crash if ever called
-	RET
+// The kernel saves d8-d15 in the 64 bytes under its SP, which is moved so that
+// they are inside this frame.
+TEXT ·HashtreeKeccak256(SB), 0, $128-24
+		    MOVD output+0(FP), R0
+		    MOVD input+8(FP), R1
+		    MOVD count+16(FP), R2
+
+		    ADD  $128, RSP, RSP
+		    BL hashtree_keccak256_sha3_x2(SB)
+		    SUB  $128, RSP, RSP
+		    RET

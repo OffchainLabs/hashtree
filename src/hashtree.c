@@ -29,9 +29,17 @@ SOFTWARE.
 #include <cpuid.h>
 #endif
 #ifdef __aarch64__
-#ifndef __APPLE__
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#include <sys/types.h>
+#else
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
+
+/* Linux 4.15+ */
+#ifndef HWCAP_SHA3
+#define HWCAP_SHA3 (1 << 17)
+#endif
 #endif
 #endif
 #ifdef __riscv
@@ -170,6 +178,30 @@ static hashtree_hash_fcn hashtree_keccak256_detect() {
         }
         return &hashtree_keccak256_bmi2_x1;
     }
+#endif
+#ifdef __aarch64__
+#ifdef __APPLE__
+    /* Unlike the SHA2 instructions, the SHA3 ones are not in every Apple CPU:
+    they came with the A13 and the M1. The second name is the one that macOS 11
+    knows. */
+    int sha3 = 0;
+    size_t size = sizeof(sha3);
+    if (sysctlbyname("hw.optional.arm.FEAT_SHA3", &sha3, &size, NULL, 0) != 0) {
+        sha3 = 0;
+        size = sizeof(sha3);
+        if (sysctlbyname("hw.optional.armv8_2_sha3", &sha3, &size, NULL, 0) != 0) {
+            sha3 = 0;
+        }
+    }
+    if (sha3) {
+        return &hashtree_keccak256_sha3_x2;
+    }
+#else
+    long hwcaps = getauxval(AT_HWCAP);
+    if (hwcaps & HWCAP_SHA3) {
+        return &hashtree_keccak256_sha3_x2;
+    }
+#endif
 #endif
     return &hashtree_keccak256_generic;
 }

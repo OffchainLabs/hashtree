@@ -114,6 +114,16 @@ jobs:
             qemu_cpu: cortex-a72
             qemu_ld: /usr/aarch64-linux-gnu
             test_tags: neonforce
+          - name: Linux arm64 SHA3 (QEMU)
+            target: aarch64-unknown-linux-gnu
+            runner: ubuntu-latest
+            cc: aarch64-linux-gnu-gcc
+            qemu: qemu-aarch64
+            goarch: arm64
+            cross_pkg: gcc-aarch64-linux-gnu
+            syso_name: hashtree_linux_arm64.syso
+            qemu_cpu: max
+            qemu_ld: /usr/aarch64-linux-gnu
     steps:
       - name: Checkout
         uses: actions/checkout@v4
