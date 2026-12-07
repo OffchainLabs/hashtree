@@ -64,6 +64,31 @@ void hashtree_sha256_avx2_x8(unsigned char* output, const unsigned char* input, 
 void hashtree_sha256_avx512_x16(unsigned char* output, const unsigned char* input, uint64_t count);
 void hashtree_sha256_shani_x2(unsigned char* output, const unsigned char* input, uint64_t count);
 #endif
+
+/* Keccak-256 as used in Ethereum: the 256-bit sponge of FIPS 202 with Keccak's
+ * original padding rather than the one of SHA3-256.
+ *
+ * The functions below mirror the SHA256 ones: `input` holds `count` chunks of
+ * 64 bytes and `output` receives `count` digests of 32 bytes, the Keccak-256
+ * of each chunk. The two buffers may be the same one.
+ */
+
+/** Initialize the library to use the given function for Keccak-256 or perform
+ * auto-detection based on the CPU if `NULL` is given.
+ *
+ * Calling this function is optional - if it is not called, auto-detection happens
+ * automatically on the first hash computation.
+ */
+void hashtree_keccak256_init(hashtree_hash_fcn override);
+
+/* Undefined behavior if called without appropriate hardware support */
+void hashtree_keccak256_hash(unsigned char* output, const unsigned char* input, uint64_t count);
+void hashtree_keccak256_generic(unsigned char* output, const unsigned char* input, uint64_t count);
+
+#ifdef __x86_64__
+void hashtree_keccak256_bmi2_x1(unsigned char* output, const unsigned char* input, uint64_t count);
+void hashtree_keccak256_avx2_x4(unsigned char* output, const unsigned char* input, uint64_t count);
+#endif
 #ifdef __cplusplus
 }
 #endif

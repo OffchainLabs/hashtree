@@ -7,3 +7,9 @@ TEXT ·HashtreeHash(SB), 0, $0-24
 
 	CALL	hashtree_hash(SB)
 	RET
+
+// Stub implementation - should never be called since supportedKeccak256CPU =
+// false here. The generic Go implementation is used instead.
+TEXT ·HashtreeKeccak256(SB), 0, $0-24
+	UNDEF  // Crash if ever called
+	RET

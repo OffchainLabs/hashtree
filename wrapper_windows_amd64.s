@@ -34,3 +34,26 @@ epilog:
 		    MOVQ BX, SP
 		    MOVQ R12, R8
 		    RET
+
+TEXT ·HashtreeKeccak256(SB), 0, $2048-24
+		    MOVQ output+0(FP), CX
+		    MOVQ input+8(FP), DX 
+		    MOVQ R8, R12				    // R12 is saved on windows 
+		    MOVQ count+16(FP), R8
+
+		    MOVQ SP, BX
+		    ADDQ $2048, SP
+		    ANDQ $~31, SP
+
+		    CMPB ·hasKeccak256AVX2(SB), $1
+		    JE   avx2 
+		    CALL hashtree_keccak256_bmi2_x1(SB) 
+		    JMP epilog
+
+avx2:
+		    CALL hashtree_keccak256_avx2_x4(SB)
+
+epilog:
+		    MOVQ BX, SP
+		    MOVQ R12, R8
+		    RET

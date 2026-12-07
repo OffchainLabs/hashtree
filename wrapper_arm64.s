@@ -20,3 +20,9 @@ shani:
 done:
 		    SUB  $2048, RSP, RSP
 		    RET
+
+// Stub implementation - should never be called since supportedKeccak256CPU =
+// false here. The generic Go implementation is used instead.
+TEXT ·HashtreeKeccak256(SB), 0, $0-24
+	UNDEF  // Crash if ever called
+	RET

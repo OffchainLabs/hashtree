@@ -99,6 +99,7 @@ ifeq ($(ARM), 1)
 		$(OBJ_DIR)/sha256_armv8_neon_x1.o\
 		$(OBJ_DIR)/sha256_armv8_crypto.o\
 		$(OBJ_DIR)/sha256_generic.o\
+		$(OBJ_DIR)/keccak256_generic.o\
 		$(OBJ_DIR)/hashtree.o
 else ifeq ($(RISCV), 1)
 	CFLAGS += -march=rv64gc
@@ -107,6 +108,7 @@ else ifeq ($(RISCV), 1)
 		   $(OBJ_DIR)/sha256_riscv_zbb_x1.o\
 		   $(OBJ_DIR)/sha256_riscv_crypto.o\
 		$(OBJ_DIR)/sha256_generic.o\
+		$(OBJ_DIR)/keccak256_generic.o\
 		$(OBJ_DIR)/hashtree.o
 else
 	OBJ_LIST = $(OBJ_DIR)/sha256_shani.o\
@@ -116,6 +118,9 @@ else
 		$(OBJ_DIR)/sha256_avx_x1.o\
 		$(OBJ_DIR)/sha256_sse_x1.o\
 		$(OBJ_DIR)/sha256_generic.o\
+		$(OBJ_DIR)/keccak256_avx2_x4.o\
+		$(OBJ_DIR)/keccak256_bmi2_x1.o\
+		$(OBJ_DIR)/keccak256_generic.o\
 		$(OBJ_DIR)/hashtree.o
 endif
 

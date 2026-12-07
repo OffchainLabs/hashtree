@@ -63,6 +63,7 @@ static int riscv_has_zknh(void) {
 }
 #endif
 #ifdef HAVE_OPENSSL
+#include <openssl/evp.h>
 #include <openssl/sha.h>
 #endif
 
@@ -339,6 +340,131 @@ UBENCH_EX(openssl, openssl_one_at_time) {
         }
     }
     free(buffer);
+}
+#endif
+
+/* Keccak-256 */
+
+UBENCH_EX(keccak256, generic_one_at_time) {
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char digest[32];
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() {
+        for (int i = 0; i < buffer_size; i += 64) {
+            hashtree_keccak256_generic(digest, (unsigned char *)(buffer + i / sizeof(int)), 1);
+        }
+    }
+    free(buffer);
+}
+
+UBENCH_EX(keccak256, generic) {
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char *digest = (unsigned char *)malloc(buffer_size / 2);
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() { hashtree_keccak256_generic(digest, (unsigned char *)buffer, buffer_size / 64); }
+    free(buffer);
+    free(digest);
+}
+
+#ifdef __x86_64__
+static int keccak256_has_bmi() {
+    uint32_t a = 0, b = 0, c = 0, d = 0;
+    __get_cpuid_count(7, 0, &a, &b, &c, &d);
+    return (b & bit_BMI) && (b & bit_BMI2);
+}
+
+static int keccak256_has_avx2_bmi() {
+    uint32_t a = 0, b = 0, c = 0, d = 0;
+    __get_cpuid_count(7, 0, &a, &b, &c, &d);
+    return (b & bit_AVX2) && keccak256_has_bmi();
+}
+
+UBENCH_EX(keccak256, bmi2_x1_one_at_time) {
+    if (!keccak256_has_bmi()) {
+        return;
+    }
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char digest[32];
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() {
+        for (int i = 0; i < buffer_size; i += 64) {
+            hashtree_keccak256_bmi2_x1(digest, (unsigned char *)(buffer + i / sizeof(int)), 1);
+        }
+    }
+    free(buffer);
+}
+
+UBENCH_EX(keccak256, bmi2_x1) {
+    if (!keccak256_has_bmi()) {
+        return;
+    }
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char *digest = (unsigned char *)malloc(buffer_size / 2);
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() { hashtree_keccak256_bmi2_x1(digest, (unsigned char *)buffer, buffer_size / 64); }
+    free(buffer);
+    free(digest);
+}
+
+UBENCH_EX(keccak256, avx2_x4_one_at_time) {
+    if (!keccak256_has_avx2_bmi()) {
+        return;
+    }
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char digest[32];
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() {
+        for (int i = 0; i < buffer_size; i += 64) {
+            hashtree_keccak256_avx2_x4(digest, (unsigned char *)(buffer + i / sizeof(int)), 1);
+        }
+    }
+    free(buffer);
+}
+
+UBENCH_EX(keccak256, avx2_x4) {
+    if (!keccak256_has_avx2_bmi()) {
+        return;
+    }
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char *digest = (unsigned char *)malloc(buffer_size / 2);
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() { hashtree_keccak256_avx2_x4(digest, (unsigned char *)buffer, buffer_size / 64); }
+    free(buffer);
+    free(digest);
+}
+#endif
+
+#ifdef HAVE_OPENSSL
+UBENCH_EX(keccak256, openssl_one_at_time) {
+    /* OpenSSL has Keccak-256, as opposed to SHA3-256, since version 3.2 */
+    EVP_MD *md = EVP_MD_fetch(NULL, "KECCAK-256", NULL);
+    if (!md) {
+        return;
+    }
+    int *buffer = (int *)malloc(buffer_size);
+    unsigned char digest[32];
+    for (int i = 0; i < buffer_size / sizeof(int); i++) {
+        buffer[i] = rand();
+    }
+    UBENCH_DO_BENCHMARK() {
+        for (int i = 0; i < buffer_size; i += 64) {
+            EVP_Digest((unsigned char *)(buffer + i / sizeof(int)), 64, digest, NULL, md, NULL);
+        }
+    }
+    free(buffer);
+    EVP_MD_free(md);
 }
 #endif
 

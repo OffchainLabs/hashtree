@@ -38,4 +38,10 @@ fn main() {
     let hex_string: String = out.iter().map(|byte| format!("{:02x}", byte)).collect();
 
     println!("Computed hash: 0x{}", hex_string);
+
+    hashtree_rs::hash_keccak256(&mut out, &chunks, 1);
+
+    let hex_string: String = out.iter().map(|byte| format!("{:02x}", byte)).collect();
+
+    println!("Computed Keccak-256 hash: 0x{}", hex_string);
 }

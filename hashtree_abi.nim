@@ -12,6 +12,7 @@ const srcDir = currentSourcePath.parentDir.replace('\\', '/') & "/src/"
 
 {.compile: srcDir & "hashtree.c".}
 {.compile: srcDir & "sha256_generic.c".}
+{.compile: srcDir & "keccak256_generic.c".}
 
 # The assember files use gnu/binutils-specific macros and lack mac support in
 # general
@@ -41,10 +42,17 @@ when
     {.compile(srcDir & "sha256_avx_x16.S", cflags).}
     {.compile(srcDir & "sha256_shani.S", cflags).}
     {.compile(srcDir & "sha256_sse_x1.S", cflags).}
+    {.compile(srcDir & "keccak256_avx2_x4.S", cflags).}
+    {.compile(srcDir & "keccak256_bmi2_x1.S", cflags).}
 
 type HashFcn* = proc(output: pointer, input: pointer, count: uint64) {.
   cdecl, noSideEffect, gcsafe, raises: [].}
 
 proc hashtree_init*(override: HashFcn) {.hashtreedecl.}
 func hashtree_hash*(output: pointer, input: pointer, count: uint64) {.
+  hashtreedecl.}
+
+# Keccak-256, the one used in Ethereum, of chunks of 64 bytes
+proc hashtree_keccak256_init*(override: HashFcn) {.hashtreedecl.}
+func hashtree_keccak256_hash*(output: pointer, input: pointer, count: uint64) {.
   hashtreedecl.}

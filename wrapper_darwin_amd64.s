@@ -5,3 +5,9 @@
 TEXT ·HashtreeHash(SB), 0, $0-24
 	INT	$3  // Trigger breakpoint/crash if ever called
 	RET
+
+// Stub implementation - should never be called since supportedKeccak256CPU =
+// false on darwin/amd64. The generic Go implementation is used instead.
+TEXT ·HashtreeKeccak256(SB), 0, $0-24
+	INT	$3  // Trigger breakpoint/crash if ever called
+	RET

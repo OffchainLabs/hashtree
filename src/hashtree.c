@@ -68,8 +68,10 @@ struct riscv_hwprobe {
 #endif
 
 static void init_and_hash(unsigned char *output, const unsigned char *input, uint64_t count);
+static void keccak256_init_and_hash(unsigned char *output, const unsigned char *input, uint64_t count);
 
 static hashtree_hash_fcn hash_ptr = init_and_hash;
+static hashtree_hash_fcn keccak256_hash_ptr = keccak256_init_and_hash;
 
 static hashtree_hash_fcn hashtree_detect() {
 #ifdef __x86_64__
@@ -153,4 +155,40 @@ static void init_and_hash(unsigned char *output, const unsigned char *input, uin
     assert(hash_ptr);
 
     hashtree_hash(output, input, count);
+}
+
+static hashtree_hash_fcn hashtree_keccak256_detect() {
+#ifdef __x86_64__
+    uint32_t a = 0, b = 0, c = 0, d = 0;
+    __get_cpuid_count(7, 0, &a, &b, &c, &d);
+
+    if ((b & bit_BMI) && (b & bit_BMI2)) {
+        /* The AVX2 implementation hands a last lone chunk over to the BMI one,
+        which is faster than hashing it along three copies of itself. */
+        if (b & bit_AVX2) {
+            return &hashtree_keccak256_avx2_x4;
+        }
+        return &hashtree_keccak256_bmi2_x1;
+    }
+#endif
+    return &hashtree_keccak256_generic;
+}
+
+void hashtree_keccak256_init(hashtree_hash_fcn override) {
+    if (override) {
+        keccak256_hash_ptr = override;
+    } else {
+        keccak256_hash_ptr = hashtree_keccak256_detect();
+    }
+}
+
+void hashtree_keccak256_hash(unsigned char *output, const unsigned char *input, uint64_t count) {
+    (*keccak256_hash_ptr)(output, input, count);
+}
+
+static void keccak256_init_and_hash(unsigned char *output, const unsigned char *input, uint64_t count) {
+    keccak256_hash_ptr = hashtree_keccak256_detect();
+    assert(keccak256_hash_ptr);
+
+    hashtree_keccak256_hash(output, input, count);
 }

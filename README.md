@@ -3,6 +3,7 @@
 Hashtree is a SHA256 library highly optimized for Merkle tree computation. It is
 based on [Intel's implementation](https://github.com/intel/intel-ipsec-mb) with
 a few modifications like hardcoding the scheduled words of the padding block. 
+It hashes with [Keccak-256](#keccak-256) as well.
 
 The library exposes a single header file with the low level sha functions. They
 all have the following signature:
@@ -198,6 +199,49 @@ BenchmarkHashBalanceAVX2-4             121       9711482 ns/op
 BenchmarkHashBalancePrysm-4             10     103716714 ns/op
 PASS
 ```
+
+## Keccak-256
+The library also hashes 64-byte chunks with Keccak-256, the hash used in
+Ethereum (Keccak's original padding, not the one of SHA3-256), with the same
+interface:
+```c
+void hashtree_keccak256_hash(unsigned char *output, const unsigned char *input, uint64_t count)
+```
+where `input` holds `count` chunks of 64 bytes and `output` receives the `count`
+32-byte digests. `hashtree_keccak256_init` chooses an implementation as
+`hashtree_init` does, and the implementations are exposed as well:
+`hashtree_keccak256_avx2_x4` (four chunks at a time, AVX2 + BMI1 + BMI2),
+`hashtree_keccak256_bmi2_x1` (BMI1 + BMI2) and `hashtree_keccak256_generic`.
+
+A 64-byte chunk and its padding fit in a single 136-byte block, so there is no
+padding block whose scheduled words could be hardcoded as in SHA256: every
+digest is exactly one permutation. What is hardcoded instead is the first
+round, where seventeen of the twenty five lanes are constants, and the last
+one, of which only the four lanes of the digest are computed. The four way
+implementation interleaves four states in YMM registers as the multi-buffer
+SHA3 of [intel-ipsec-mb](https://github.com/intel/intel-ipsec-mb) and the
+`KeccakP-1600-times4` of [XKCP](https://github.com/XKCP/XKCP) do.
+
+The motivation is hash based signatures like leanXMSS: Merkle nodes, chain
+steps and PRF calls all hash a 64-byte message there (a 32-byte prefix and
+either two 16-byte nodes, a 16-byte value and its position, or a 32-byte seed)
+and keep the first 16 bytes of the digest. The caller assembles the chunks and
+truncates the digests. Messages of any other length, like the 1056-byte leaves
+of leanXMSS, are not supported.
+
+On an AMD Ryzen 5 3600, for 75000 chunks:
+```
+[       OK ] keccak256.generic (mean 21.912ms, confidence interval +- 0.994601%)
+[       OK ] keccak256.bmi2_x1 (mean 21.652ms, confidence interval +- 0.080804%)
+[       OK ] keccak256.avx2_x4 (mean 7.302ms, confidence interval +- 0.207199%)
+[       OK ] keccak256.openssl_one_at_time (mean 30.196ms, confidence interval +- 0.626502%)
+```
+There are no assembly implementations for other architectures yet, they use
+the generic one.
+
+The Go bindings expose `HashKeccak256` and `HashKeccak256ByteSlice`, the Rust
+ones `init_keccak256` and `hash_keccak256`, and the Nim ones
+`hashtree_keccak256_init` and `hashtree_keccak256_hash`.
 
 ## Nim bindings
 
